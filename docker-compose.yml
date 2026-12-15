@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mibosync-postgres
+    environment:
+      POSTGRES_USER: mibosync
+      POSTGRES_PASSWORD: mibosync_dev_password
+      POSTGRES_DB: mibosync
+    ports:
+      - "5432:5432"
+    volumes:
+      - mibosync_pgdata:/var/lib/postgresql/data
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: mibosync-livekit
+    command: --dev --bind 0.0.0.0
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
+volumes:
+  mibosync_pgdata:

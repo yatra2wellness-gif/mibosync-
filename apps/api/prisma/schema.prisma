@@ -1,0 +1,313 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  MEMBER
+  COACH
+  ADMIN
+}
+
+enum WellnessCategory {
+  YOGA
+  ZUMBA
+  PILATES
+  MEDITATION
+  MOBILITY
+}
+
+enum WellnessLevel {
+  BEGINNER
+  ALL_LEVELS
+  INTERMEDIATE
+  HIGH_ENERGY
+}
+
+enum CoachApprovalStatus {
+  DRAFT
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum PlanKind {
+  CREDIT_PACK
+  MONTHLY_UNLIMITED
+  COACH_SUBSCRIPTION
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum SessionStatus {
+  PUBLISHED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum EntitlementType {
+  DROP_IN
+  PACK_CREDIT
+  MEMBERSHIP
+  FREE
+}
+
+enum RegistrationStatus {
+  HELD
+  CONFIRMED
+  CANCELLED
+}
+
+enum PaymentPurpose {
+  DROP_IN
+  PACK_PURCHASE
+  MEMBER_SUB
+  COACH_SUB
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+}
+
+enum RoomMessageType {
+  CHAT
+  QUESTION
+  COACH_NOTE
+}
+
+model User {
+  id               String             @id @default(uuid())
+  email            String             @unique
+  phone            String
+  fullName         String
+  passwordHash     String
+  role             UserRole           @default(MEMBER)
+  expoPushToken    String?
+  streakDays       Int                @default(0)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  coachApplication CoachApplication?  @relation("CoachApplicant")
+  reviewedApps     CoachApplication[] @relation("AdminReviewer")
+  coachedSessions  Session[]          @relation("SessionInstructor")
+  registrations    Registration[]
+  subscriptions    UserSubscription[]
+  creditPacks      CreditPack[]
+  creditLedgers    CreditLedger[]
+  payments         Payment[]
+  attendanceLogs   AttendanceLog[]
+  roomMessages     RoomMessage[]
+}
+
+model CoachApplication {
+  id                    String              @id @default(uuid())
+  coachId               String              @unique
+  coach                 User                @relation("CoachApplicant", fields: [coachId], references: [id])
+  specialties           WellnessCategory[]
+  certificationsSummary String
+  experienceYears       String
+  certDocUrl            String
+  kycDocUrl             String
+  payoutUpi             String
+  status                CoachApprovalStatus @default(PENDING_REVIEW)
+  reviewedById          String?
+  reviewedBy            User?               @relation("AdminReviewer", fields: [reviewedById], references: [id])
+  reviewNote            String?
+  submittedAt           DateTime            @default(now())
+  reviewedAt            DateTime?
+}
+
+model Session {
+  id              String           @id @default(uuid())
+  instructorId    String
+  instructor      User             @relation("SessionInstructor", fields: [instructorId], references: [id])
+  title           String
+  category        WellnessCategory
+  level           WellnessLevel    @default(ALL_LEVELS)
+  equipment       String
+  description     String
+  liveCue         String?
+  startsAt        DateTime
+  durationMins    Int
+  seatCapacity    Int
+  priceMinorUnits Int
+  currency        String           @default("INR")
+  passEligible    Boolean          @default(true)
+  status          SessionStatus    @default(PUBLISHED)
+  createdAt       DateTime         @default(now())
+
+  registrations   Registration[]
+  liveRooms       LiveRoom[]
+
+  @@index([instructorId, startsAt])
+}
+
+model PassPlan {
+  id              String             @id
+  targetRole      UserRole
+  name            String
+  kind            PlanKind
+  creditsIncluded Int?
+  dailyClassLimit Int?
+  validityDays    Int
+  priceMinorUnits Int
+  providerPlanId  String?
+  active          Boolean            @default(true)
+
+  subscriptions   UserSubscription[]
+  creditPacks     CreditPack[]
+}
+
+model UserSubscription {
+  id                     String             @id @default(uuid())
+  userId                 String
+  user                   User               @relation(fields: [userId], references: [id])
+  planId                 String
+  plan                   PassPlan           @relation(fields: [planId], references: [id])
+  targetRole             UserRole
+  providerSubscriptionId String             @unique
+  status                 SubscriptionStatus @default(ACTIVE)
+  autoRenew              Boolean            @default(true)
+  creditsRemaining       Int?
+  creditsTotal           Int?
+  currentPeriodEnd       DateTime
+  createdAt              DateTime           @default(now())
+
+  ledgerEntries          CreditLedger[]
+}
+
+model CreditPack {
+  id               String         @id @default(uuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id])
+  planId           String
+  plan             PassPlan       @relation(fields: [planId], references: [id])
+  planName         String
+  creditsTotal     Int
+  creditsRemaining Int
+  purchasedAt      DateTime       @default(now())
+  expiresAt        DateTime
+
+  ledgerEntries    CreditLedger[]
+
+  @@index([userId, expiresAt])
+}
+
+model CreditLedger {
+  id             String            @id @default(uuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  packId         String?
+  pack           CreditPack?       @relation(fields: [packId], references: [id])
+  subscriptionId String?
+  subscription   UserSubscription? @relation(fields: [subscriptionId], references: [id])
+  registrationId String?
+  registration   Registration?     @relation(fields: [registrationId], references: [id])
+  delta          Int
+  reason         String
+  createdAt      DateTime          @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Registration {
+  id              String             @id @default(uuid())
+  sessionId       String
+  session         Session            @relation(fields: [sessionId], references: [id])
+  memberId        String
+  member          User               @relation(fields: [memberId], references: [id])
+  entitlementType EntitlementType
+  packId          String?
+  subscriptionId  String?
+  status          RegistrationStatus @default(HELD)
+  holdExpiresAt   DateTime?
+  remind24h       Boolean            @default(true)
+  remind15m       Boolean            @default(true)
+  registeredAt    DateTime           @default(now())
+
+  payment         Payment?
+  ledgerEntries   CreditLedger[]
+
+  @@unique([sessionId, memberId])
+}
+
+model Payment {
+  id                String         @id @default(uuid())
+  registrationId    String?        @unique
+  registration      Registration?  @relation(fields: [registrationId], references: [id])
+  userId            String
+  user              User           @relation(fields: [userId], references: [id])
+  purpose           PaymentPurpose
+  title             String
+  provider          String         @default("RAZORPAY")
+  method            String         @default("UPI")
+  providerOrderId   String?
+  providerPaymentId String         @unique
+  amountMinorUnits  Int
+  status            PaymentStatus  @default(CREATED)
+  paidAt            DateTime?
+  createdAt         DateTime       @default(now())
+}
+
+model LiveRoom {
+  id              String          @id @default(uuid())
+  sessionId       String
+  session         Session         @relation(fields: [sessionId], references: [id])
+  livekitRoomName String          @unique
+  startedAt       DateTime        @default(now())
+  endedAt         DateTime?
+  status          String          @default("LIVE")
+
+  attendanceLogs  AttendanceLog[]
+  messages        RoomMessage[]
+}
+
+model AttendanceLog {
+  id             String           @id @default(uuid())
+  roomId         String
+  room           LiveRoom         @relation(fields: [roomId], references: [id])
+  memberId       String
+  member         User             @relation(fields: [memberId], references: [id])
+  firstJoinedAt  DateTime?
+  lastLeftAt     DateTime?
+  totalSeconds   Int              @default(0)
+  status         AttendanceStatus @default(ABSENT)
+  handRaised     Boolean          @default(false)
+  manualOverride Boolean          @default(false)
+
+  @@unique([roomId, memberId])
+}
+
+model RoomMessage {
+  id         String          @id @default(uuid())
+  roomId     String
+  room       LiveRoom        @relation(fields: [roomId], references: [id])
+  senderId   String
+  sender     User            @relation(fields: [senderId], references: [id])
+  type       RoomMessageType @default(CHAT)
+  body       String
+  upvotes    Int             @default(0)
+  upvotedBy  String[]        @default([])
+  isAnswered Boolean         @default(false)
+  createdAt  DateTime        @default(now())
+}

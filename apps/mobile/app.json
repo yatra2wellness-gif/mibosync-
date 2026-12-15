@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "MIBOSYNC",
+    "slug": "mibosync",
+    "scheme": "mibosync",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.mibosync.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "MIBOSYNC uses your camera for live wellness sessions and posture form checks.",
+        "NSMicrophoneUsageDescription": "MIBOSYNC uses your microphone for live Q&A and coach audio."
+      }
+    },
+    "android": {
+      "package": "app.mibosync.mobile",
+      "permissions": ["CAMERA", "RECORD_AUDIO"]
+    },
+    "plugins": ["expo-router"],
+    "extra": {
+      "tagline": "Get in Sync With Yourself",
+      "apiBaseUrl": "http://localhost:4000"
+    }
+  }
+}
