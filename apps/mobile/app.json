@@ -21,7 +21,7 @@
     "plugins": ["expo-router"],
     "extra": {
       "tagline": "Get in Sync With Yourself",
-      "apiBaseUrl": "http://localhost:4000"
+      "apiBaseUrl": "https://mobisync.onrender.com"
     }
   }
 }
